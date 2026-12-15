@@ -1,0 +1,30 @@
+package game
+
+import (
+	"os"
+	"testing"
+
+	"github.com/vanvonvan/hush/internal/cave"
+)
+
+// TestBalance plays every depth with a careful bot and prints the results.
+// Set HUSH_BALANCE=1 to run it.
+func TestBalance(t *testing.T) {
+	if os.Getenv("HUSH_BALANCE") == "" {
+		t.Skip("set HUSH_BALANCE=1")
+	}
+	Log = t.Logf
+	defer func() { Log = nil }()
+	for depth := range Depths {
+		won := 0
+		for seed := uint64(1); seed <= 4; seed++ {
+			g := New(cave.Generate(seed*1000+uint64(depth), CaveSpec(depth)), depth, DefaultKit())
+			r := PlayOut(g, NewBot(seed, 0.7), 400)
+			if r.Won {
+				won++
+			}
+			t.Logf("depth %d seed %d: won %v in %.0f s, hearts %d, hits %d, %s", depth, seed, r.Won, r.Seconds, r.Hearts, r.Hits, r.Cause)
+		}
+		t.Logf("depth %d: %d of 4", depth, won)
+	}
+}

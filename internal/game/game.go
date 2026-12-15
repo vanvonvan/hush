@@ -3,6 +3,7 @@
 package game
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 
@@ -41,7 +42,7 @@ type Kit struct {
 
 // DefaultKit is what you start a run with.
 func DefaultKit() Kit {
-	return Kit{MaxHP: 3, MaxStones: 3, Breath: 1.1, Hush: 1, Throw: 38, Glow: 1, Rest: 2}
+	return Kit{MaxHP: 3, MaxStones: 3, Breath: 1.1, Hush: 1, Throw: 38, Glow: 1, Rest: 3}
 }
 
 // Player is the small creature you are.
@@ -130,6 +131,7 @@ const (
 	Shriek
 	Spotted
 	Mimicked
+	Click // a hunter's own small sound; Note is its kind
 )
 
 // CaveSpec is the size and makeup of the cave at a depth (0 is the first).
@@ -289,6 +291,9 @@ func (g *Game) Step(in Input) {
 }
 
 func (g *Game) emit(e Event) { g.Events = append(g.Events, e) }
+
+// LastHit says what caught the player last, for logs.
+var LastHit string
 
 // move walks the player, with footsteps that make sound.
 func (g *Game) move(in Input) {
@@ -460,7 +465,7 @@ const (
 )
 
 // heartGain is how fast a heart of each note gathers while it rings.
-var heartGain = [3]float64{100, 100, 100}
+var heartGain = [3]float64{240, 240, 240}
 
 func (g *Game) stepCrystals() {
 	for _, c := range g.Crystals {
@@ -503,7 +508,7 @@ func (g *Game) touch() {
 		return
 	}
 	for _, h := range g.Hunters {
-		if !kinds[h.Kind].harmful || h.State == Sleep || h.State == Wake || h.State == Stunned {
+		if !kinds[h.Kind].harmful || h.State == Sleep || h.State == Wake || h.State == Stunned || h.Calm > 0 {
 			continue
 		}
 		if h.Pos.Dist(p.Pos) > h.Radius+p.Radius {
@@ -511,8 +516,10 @@ func (g *Game) touch() {
 		}
 		p.HP--
 		p.Hurt = g.Kit.Rest
+		LastHit = fmt.Sprintf("%s state %d after %s at %.0f; last seen %.1fs ago, lit %.2f, player still %.1f", KindName[h.Kind], h.State, h.Why, h.WhyDist, g.Time-h.SeenAt, h.Lit, p.Still)
 		h.State = Stunned
-		h.Timer = 1.6
+		h.Timer = 2.5
+		h.Calm = 7
 		// Knocked back, with a cry everyone hears.
 		away := p.Pos.Sub(h.Pos).Unit()
 		if away == (cave.P{}) {

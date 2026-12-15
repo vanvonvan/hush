@@ -7,7 +7,8 @@
 //
 // A scene is a short scripted play of the first cave: "low", "mid", "high",
 // "walk", or one of the screens. Add "@TICKS" to stop at another moment,
-// and "~SEED" for another cave.
+// "~SEED" for another cave and "^DEPTH" for a deeper one. "bot" lets the
+// test bot play.
 package main
 
 import (
@@ -40,17 +41,33 @@ type host struct {
 
 // play runs a scene's script and returns the game at its end.
 func play(r *render.Renderer, name string) *game.Game {
-	seed := uint64(1)
-	if i := strings.Index(name, "~"); i >= 0 {
-		seed, _ = strconv.ParseUint(name[i+1:], 10, 64)
+	seed, stop, depth := uint64(1), 0, 0
+	// Suffixes: ~SEED, @TICKS, ^DEPTH, in any order.
+	for {
+		i := strings.LastIndexAny(name, "~@^")
+		if i < 0 {
+			break
+		}
+		v, _ := strconv.Atoi(name[i+1:])
+		switch name[i] {
+		case '~':
+			seed = uint64(v)
+		case '@':
+			stop = v
+		case '^':
+			depth = v
+		}
 		name = name[:i]
 	}
-	stop := 0
-	if i := strings.Index(name, "@"); i >= 0 {
-		stop, _ = strconv.Atoi(name[i+1:])
-		name = name[:i]
+	g := game.New(cave.Generate(seed, game.CaveSpec(depth)), depth, game.DefaultKit())
+	if name == "bot" {
+		b := game.NewBot(1, 0.7)
+		for range stop {
+			g.Step(b.Play(g))
+			r.Time += game.Dt
+		}
+		return g
 	}
-	g := game.New(cave.Generate(seed, game.CaveSpec(0)), 0, game.DefaultKit())
 	script := func(t int) game.Input {
 		in := game.Input{}
 		switch name {
@@ -106,7 +123,7 @@ func (h *host) Update() error {
 			continue
 		}
 		r.Draw(img, g)
-		h.save(img, strings.NewReplacer("@", "-", "~", "-s").Replace(name))
+		h.save(img, strings.NewReplacer("@", "-", "~", "-s", "^", "-d").Replace(name))
 		img.Deallocate()
 	}
 	return ebiten.Termination

@@ -295,7 +295,7 @@ func (r *Renderer) Draw(dst *ebiten.Image, g *game.Game) {
 	r.follow(g)
 	r.upload(g.F)
 	r.drawCave()
-	r.drawPlayer(g)
+	r.drawThings(g)
 	r.finish(dst)
 }
 
@@ -328,25 +328,6 @@ func (r *Renderer) glowAt(x, y, rad float64, c [3]float64, a float64) {
 	op.GeoM.Translate(x, y)
 	op.ColorScale.Scale(float32(c[0]*a), float32(c[1]*a), float32(c[2]*a), float32(a))
 	r.scene.DrawImage(r.orb, op)
-}
-
-func (r *Renderer) drawPlayer(g *game.Game) {
-	x, y := r.ToScreen(g.P.Pos)
-	s := r.Scale()
-	breath := 0.85 + 0.15*math.Sin(r.Time*2.1)
-	warm := [3]float64{1, 0.86, 0.66}
-	r.glowAt(x, y, s*7*breath, warm, 0.22)
-	r.glowAt(x, y, s*2.6, warm, 0.9)
-	r.glowAt(x, y, s*1.2, [3]float64{1, 1, 1}, 1)
-	for n := range 3 {
-		if h := g.P.Held[n]; h > 0 {
-			k := g.Loudness(h)
-			r.glowAt(x, y, s*(2+4*k), NoteColor(n), 0.25+0.5*k)
-		}
-		if src := g.P.Notes[n]; src != nil && !src.Done() {
-			r.glowAt(x, y, s*5, NoteColor(n), 0.6)
-		}
-	}
 }
 
 // finish blooms the scene and puts it on the screen.

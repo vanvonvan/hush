@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/vanvonvan/hush/internal/cave"
@@ -46,14 +47,16 @@ type kindInfo struct {
 	hear    float64 // the quietest sound energy it notices
 	sense   float64 // it knows you are there within this, sound or not
 	harmful bool
+	// Its own small sounds, which give it away: every click seconds or so.
+	click, clickAmp float64
 }
 
 var kinds = [NumKinds]kindInfo{
-	Drifter:  {radius: 2.2, wander: 8, hunt: 15, hear: 2.5e-4, sense: 3.5, harmful: true},
-	Sleeper:  {radius: 4.2, wander: 0, hunt: 24, hear: 1.6e-3, sense: 0, harmful: true},
-	Shrieker: {radius: 2.6, wander: 4, hunt: 30, hear: 6e-4, sense: 3, harmful: true},
+	Drifter:  {radius: 2.2, wander: 7, hunt: 13, hear: 2.5e-4, sense: 2, harmful: true, click: 2.2, clickAmp: 0.5},
+	Sleeper:  {radius: 4.2, wander: 0, hunt: 24, hear: 1.6e-3, sense: 0, harmful: true, click: 3.5, clickAmp: 0.7},
+	Shrieker: {radius: 2.6, wander: 4, hunt: 30, hear: 6e-4, sense: 2, harmful: true},
 	Mimic:    {radius: 2.0, wander: 0, hunt: 0, hear: 2.5e-4, sense: 0, harmful: true},
-	Skitter:  {radius: 1.1, wander: 13, hunt: 22, hear: 1.2e-4, sense: 2.5, harmful: true},
+	Skitter:  {radius: 1.1, wander: 13, hunt: 22, hear: 1.2e-4, sense: 1.5, harmful: true, click: 0.9, clickAmp: 0.25},
 }
 
 // Hunter is one creature of the dark.
@@ -72,11 +75,17 @@ type Hunter struct {
 	Calls  int     // shrieks made
 	OnYou  float64 // a shrieker: how much of its last call fell on you
 
-	heard  int // the last noise it acted on
-	echo   int // the note a mimic will sing back
-	flow   []int32
-	flowTo int
-	stuck  float64
+	heard int // the last noise it acted on
+	// Why: what it last went after, for logs.
+	Why     string
+	WhyDist float64
+	echo    int // the note a mimic will sing back
+	flow    []int32
+	flowTo  int
+	stuck   float64
+	clickIn float64
+	Calm    float64 // seconds before it can hurt again
+	SeenAt  float64 // when it was last lit enough to see
 }
 
 // Noise is a sound something made, for the hunters to work out where a
@@ -88,6 +97,7 @@ type Noise struct {
 	Loud  float64
 	Layer int
 	By    int // the hunter that made it, or one of the By... values below
+	What  string
 }
 
 // Who made a noise, when no hunter did.
@@ -110,7 +120,11 @@ func (g *Game) lures(n Noise) bool {
 // noise records a sound.
 func (g *Game) noise(at cave.P, loud float64, layer, by int) {
 	g.nextNoise++
-	g.Noises = append(g.Noises, Noise{ID: g.nextNoise, At: at, Tick: g.Ticks, Loud: loud, Layer: layer, By: by})
+	what := map[int]string{ByPlayer: "player", ByRoar: "roar", ByStone: "stone", ByCrystal: "crystal"}[by]
+	if by == ByPlayer {
+		what = fmt.Sprintf("player layer %d loud %.2f", layer, loud)
+	}
+	g.Noises = append(g.Noises, Noise{ID: g.nextNoise, At: at, Tick: g.Ticks, Loud: loud, Layer: layer, By: by, What: what})
 }
 
 // ticksPerCell is how long sound takes to cross a cell, in ticks.
@@ -136,6 +150,10 @@ func (g *Game) source(h *Hunter, self int) (Noise, bool) {
 	}
 	return best, bs > 0
 }
+
+// Heard is what hunters listen to: the player's notes and steps, stones,
+// crystals, and a mimic's copies.
+const Heard = 1<<wave.Low | 1<<wave.Mid | 1<<wave.High
 
 // newHunter puts a hunter of kind k at p.
 func newHunter(k Kind, p cave.P) *Hunter {
@@ -168,18 +186,48 @@ func (g *Game) stepHunters() {
 
 func (g *Game) stepHunter(i int, h *Hunter) {
 	info := kinds[h.Kind]
-	e, _, _ := g.F.Hear(h.Pos.X, h.Pos.Y, wave.AllLayers)
+	// Hunters listen to everything but each other: their own clicks and
+	// calls are in the last layer.
+	e, _, _ := g.F.Hear(h.Pos.X, h.Pos.Y, Heard)
 	h.Ear = h.Ear*0.85 + e*0.15
 	// Seen: any sound on its body lights it, and it fades after.
-	lit := math.Min(1, math.Sqrt(e)*9)
+	all, _, _ := g.F.Hear(h.Pos.X, h.Pos.Y, wave.AllLayers)
+	lit := math.Min(1, math.Sqrt(all)*9)
 	h.Lit = math.Max(h.Lit*0.975, lit)
+	if lit > 0.25 {
+		h.SeenAt = g.Time
+	}
 	h.Timer -= Dt
+	h.Calm -= Dt
+	if info.click > 0 {
+		h.clickIn -= Dt
+		if h.clickIn <= 0 {
+			h.clickIn = info.click * (0.7 + 0.6*g.rng.Float64())
+			amp := info.clickAmp
+			if h.State == Hunt {
+				amp *= 1.6 // eager
+			}
+			if h.Kind == Sleeper && h.State == Sleep {
+				// A slow breath, deep and soft.
+				g.F.Add(&wave.Source{X: h.Pos.X, Y: h.Pos.Y, Layer: wave.Other, Amp: amp, Omega: wave.Omega(24), Len: 20, Fade: 20, Radius: 2.5})
+			} else {
+				g.F.Add(&wave.Source{X: h.Pos.X, Y: h.Pos.Y, Layer: wave.Other, Amp: amp * 2, Radius: 1, Fade: 3})
+			}
+			g.emit(Event{Kind: Click, At: h.Pos, Note: int(h.Kind)})
+		}
+	}
 
 	if h.State == Stunned {
 		h.Vel = cave.P{}
 		if h.Timer <= 0 {
-			h.State = Search
-			h.Timer = 1.5
+			// It lost you in the struggle: off it goes.
+			h.State = Wander
+			h.Goal = g.wanderGoal(h)
+			h.Timer = 6
+			h.heard = g.nextNoise
+			if h.Kind == Sleeper {
+				h.State = Wander // home to sleep
+			}
 		}
 		return
 	}
@@ -208,6 +256,7 @@ func (g *Game) stepHunter(i int, h *Hunter) {
 func (g *Game) hearAt(h *Hunter, n Noise) cave.P {
 	h.heard = n.ID
 	d := n.At.Dist(h.Pos)
+	h.Why, h.WhyDist = n.What, d
 	s := d * 0.08
 	p := cave.P{X: n.At.X + g.rng.NormFloat64()*s, Y: n.At.Y + g.rng.NormFloat64()*s}
 	return g.nearestOpen(p, h.Radius)
@@ -219,6 +268,7 @@ func (g *Game) stepDrifter(h *Hunter, heard bool, src Noise, near bool) {
 		h.Goal = g.P.Pos
 		h.State = Hunt
 		h.Timer = 2
+		h.Why, h.WhyDist = "smell", h.Pos.Dist(g.P.Pos)
 	}
 	if heard {
 		h.Goal = g.hearAt(h, src)
@@ -392,7 +442,8 @@ func (g *Game) stepMimic(i int, h *Hunter, heard bool, src Noise) {
 		if h.Timer <= 0 {
 			n := h.echo
 			steps := int(pingPeriods * Lambda[n] / wave.Speed)
-			g.F.Add(&wave.Source{X: h.Pos.X, Y: h.Pos.Y, Layer: wave.Other, Omega: wave.Omega(Lambda[n]),
+			// In the very colour of your note: it is a good mimic.
+			g.F.Add(&wave.Source{X: h.Pos.X, Y: h.Pos.Y, Layer: n, Omega: wave.Omega(Lambda[n]),
 				Amp: noteAmp[n] * 1.6 * 1.3, Radius: 1.4, Len: steps / 2, Fade: steps / 2})
 			g.noise(h.Pos, 1.3, n, i)
 			g.emit(Event{Kind: Mimicked, At: h.Pos, Note: n})
@@ -415,7 +466,7 @@ func (g *Game) goTo(h *Hunter, goal cave.P, speed float64) bool {
 	}
 	gi := g.cell(goal)
 	if gi != h.flowTo || h.flow == nil {
-		h.flow = g.flowField(goal, h.Radius)
+		h.flow = g.flowField(goal, 1)
 		h.flowTo = gi
 	}
 	// Head for the lowest of the cells round it, a few cells ahead.
@@ -501,16 +552,15 @@ func (g *Game) nearestOpen(p cave.P, r float64) cave.P {
 	return p
 }
 
-// flowField is the walking distance to goal from every cell with room for a
-// body of radius r; -1 where there is none.
-func (g *Game) flowField(goal cave.P, r float64) []int32 {
+// flowField is the walking distance to goal from every cell at least need
+// cells from rock; -1 where there is none.
+func (g *Game) flowField(goal cave.P, need float32) []int32 {
 	w := g.Map.W
 	d := make([]int32, len(g.clear))
 	for i := range d {
 		d[i] = -1
 	}
-	s := g.cell(g.nearestOpen(goal, r))
-	need := float32(1)
+	s := g.cell(g.nearestOpen(goal, float64(need)-0.3))
 	d[s] = 0
 	q := []int32{int32(s)}
 	for len(q) > 0 {
@@ -600,4 +650,7 @@ func (g *Game) inMoss(p cave.P) bool { return g.Map.Mat[g.cell(p)] == wave.Moss 
 // Scent is how likely a wandering hunter is to head for the player's
 // smell. It grows the longer the player keeps still: hiding works for a
 // while, waiting for ever doesn't.
-func (g *Game) Scent() float64 { return 0.2 + 0.7*math.Min(1, g.P.Still/50) }
+func (g *Game) Scent() float64 { return 0.1 + 0.8*math.Min(1, g.P.Still/50) }
+
+// Note is the note a mimic is about to sing back.
+func (h *Hunter) Note() int { return h.echo }
