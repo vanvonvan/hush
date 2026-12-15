@@ -52,11 +52,11 @@ type kindInfo struct {
 }
 
 var kinds = [NumKinds]kindInfo{
-	Drifter:  {radius: 2.2, wander: 7, hunt: 13, hear: 2.5e-4, sense: 2, harmful: true, click: 2.2, clickAmp: 0.5},
+	Drifter:  {radius: 2.2, wander: 7, hunt: 12, hear: 2.5e-4, sense: 0, harmful: true, click: 2.2, clickAmp: 0.5},
 	Sleeper:  {radius: 4.2, wander: 0, hunt: 24, hear: 1.6e-3, sense: 0, harmful: true, click: 3.5, clickAmp: 0.7},
-	Shrieker: {radius: 2.6, wander: 4, hunt: 30, hear: 6e-4, sense: 2, harmful: true},
+	Shrieker: {radius: 2.6, wander: 4, hunt: 30, hear: 6e-4, sense: 0, harmful: true},
 	Mimic:    {radius: 2.0, wander: 0, hunt: 0, hear: 2.5e-4, sense: 0, harmful: true},
-	Skitter:  {radius: 1.1, wander: 13, hunt: 22, hear: 1.2e-4, sense: 1.5, harmful: true, click: 0.9, clickAmp: 0.25},
+	Skitter:  {radius: 1.1, wander: 13, hunt: 22, hear: 1.2e-4, sense: 0.5, harmful: true, click: 0.9, clickAmp: 0.25},
 }
 
 // Hunter is one creature of the dark.
@@ -234,7 +234,7 @@ func (g *Game) stepHunter(i int, h *Hunter) {
 
 	heard := false
 	var src Noise
-	if h.Ear > info.hear {
+	if h.Ear > info.hear*g.dull() {
 		src, heard = g.source(h, i)
 	}
 	near := info.sense > 0 && h.Pos.Dist(g.P.Pos) < info.sense+h.Radius+g.P.Radius
@@ -654,3 +654,7 @@ func (g *Game) Scent() float64 { return 0.1 + 0.8*math.Min(1, g.P.Still*g.Kit.Sc
 
 // Note is the note a mimic is about to sing back.
 func (h *Hunter) Note() int { return h.echo }
+
+// dull is how much harder the hunters of this depth are to wake: the
+// first caves forgive more.
+func (g *Game) dull() float64 { return max(1, 2.4-0.35*float64(g.Depth)) }

@@ -70,6 +70,13 @@ type Renderer struct {
 	Flash           [3]float64
 	MaxPx           float64
 	camSet          bool
+	// Overview shows the whole cave as it is remembered, with the way the
+	// player came, instead of following them.
+	Overview float64 // 0 following to 1 the whole cave
+	// Frame is where the whole cave goes in the overview, as shares of the
+	// screen: x, y, width, height. Zero is the whole screen.
+	Frame  [4]float64
+	dw, dh float64
 }
 
 // New makes a renderer.
@@ -241,7 +248,11 @@ func (r *Renderer) upload(f *wave.Field) {
 		}
 	}
 	for i := range n {
-		r.statPix[i*4+3] = uint8(f.Known[i] * 255)
+		kn := f.Known[i]
+		if r.Overview > 0 {
+			kn = max(kn, min(1, f.Seen[i]*3)*float32(smooth(r.Overview)))
+		}
+		r.statPix[i*4+3] = uint8(kn * 255)
 	}
 	r.amp.WritePixels(r.ampPix)
 	r.glow.WritePixels(r.glowPix)
@@ -275,12 +286,53 @@ func (r *Renderer) size(w, h int) {
 }
 
 // Scale is the scene's pixels per cell.
-func (r *Renderer) Scale() float64 { return r.h / ViewCells }
+func (r *Renderer) Scale() float64 {
+	near := r.h / ViewCells
+	if r.Overview <= 0 || r.m == nil {
+		return near
+	}
+	fr := r.frame()
+	far := math.Min(fr[2]*r.w/float64(r.m.W), fr[3]*r.h/float64(r.m.H)) * 0.95
+	k := smooth(r.Overview)
+	return math.Exp(math.Log(near)*(1-k) + math.Log(far)*k)
+}
+
+func (r *Renderer) frame() [4]float64 {
+	if r.Frame[2] <= 0 || r.Frame[3] <= 0 {
+		return [4]float64{0.03, 0.1, 0.94, 0.86}
+	}
+	return r.Frame
+}
+
+func smooth(k float64) float64 {
+	k = math.Max(0, math.Min(1, k))
+	return k * k * (3 - 2*k)
+}
+
+// ToCell is the cell under a point of the screen the last frame was drawn
+// to, in its pixels.
+func (r *Renderer) ToCell(x, y float64) cave.P {
+	if r.dw <= 0 || r.dh <= 0 {
+		return r.Cam
+	}
+	sx, sy := x*r.w/r.dw, y*r.h/r.dh
+	s := r.Scale()
+	c := r.look()
+	return cave.P{X: c.X + (sx-r.w/2)/s, Y: c.Y + (sy-r.h/2)/s}
+}
+
+// OnScreen is where a cell is on the screen the last frame was drawn to,
+// in its pixels.
+func (r *Renderer) OnScreen(p cave.P) (float64, float64) {
+	x, y := r.ToScreen(p)
+	return x * r.dw / r.w, y * r.dh / r.h
+}
 
 // ToScreen is where a cell is in the scene, in scene pixels.
 func (r *Renderer) ToScreen(p cave.P) (float64, float64) {
 	s := r.Scale()
-	return (p.X-r.Cam.X)*s + r.w/2, (p.Y-r.Cam.Y)*s + r.h/2
+	c := r.look()
+	return (p.X-c.X)*s + r.w/2, (p.Y-c.Y)*s + r.h/2
 }
 
 // follow eases the camera towards the player, a little ahead of them.
@@ -293,6 +345,22 @@ func (r *Renderer) follow(g *game.Game) {
 	r.Cam.Y += (want.Y - r.Cam.Y) * 0.08
 }
 
+// Reset makes the camera jump to the player next frame.
+func (r *Renderer) Reset() { r.camSet = false; r.Overview = 0 }
+
+// look is the middle of the view: the camera, drawn towards the middle of
+// the cave as the overview opens.
+func (r *Renderer) look() cave.P {
+	if r.Overview <= 0 || r.m == nil {
+		return r.Cam
+	}
+	k := smooth(r.Overview)
+	fr := r.frame()
+	s := r.Scale()
+	mid := cave.P{X: float64(r.m.W)/2 - (fr[0]+fr[2]/2-0.5)*r.w/s, Y: float64(r.m.H)/2 - (fr[1]+fr[3]/2-0.5)*r.h/s}
+	return cave.P{X: r.Cam.X + (mid.X-r.Cam.X)*k, Y: r.Cam.Y + (mid.Y-r.Cam.Y)*k}
+}
+
 func f3(v [3]float64) []float32 { return []float32{float32(v[0]), float32(v[1]), float32(v[2])} }
 
 // Draw makes a whole frame.
@@ -302,17 +370,22 @@ func (r *Renderer) Draw(dst *ebiten.Image, g *game.Game) {
 	}
 	b := dst.Bounds()
 	r.size(b.Dx(), b.Dy())
+	r.dw, r.dh = float64(b.Dx()), float64(b.Dy())
 	r.follow(g)
 	r.upload(g.F)
 	r.drawCave()
 	r.drawThings(g)
+	if r.Overview > 0 {
+		r.drawTrail(g)
+	}
 	r.finish(dst)
 }
 
 func (r *Renderer) drawCave() {
 	s := r.Scale()
-	x0, y0 := r.Cam.X-r.w/2/s, r.Cam.Y-r.h/2/s
-	x1, y1 := r.Cam.X+r.w/2/s, r.Cam.Y+r.h/2/s
+	c := r.look()
+	x0, y0 := c.X-r.w/2/s, c.Y-r.h/2/s
+	x1, y1 := c.X+r.w/2/s, c.Y+r.h/2/s
 	w, h := float32(r.w), float32(r.h)
 	vs := []ebiten.Vertex{
 		{DstX: 0, DstY: 0, SrcX: float32(x0), SrcY: float32(y0)},
@@ -375,4 +448,19 @@ func (r *Renderer) finish(dst *ebiten.Image) {
 	dw, dh := float32(b.Dx()), float32(b.Dy())
 	pv := []ebiten.Vertex{{}, {DstX: dw, SrcX: float32(r.w)}, {DstY: dh, SrcY: float32(r.h)}, {DstX: dw, DstY: dh, SrcX: float32(r.w), SrcY: float32(r.h)}}
 	dst.DrawTrianglesShader(pv, []uint16{0, 1, 2, 1, 3, 2}, r.post, po)
+}
+
+// drawTrail is the way the player came, for the overview.
+func (r *Renderer) drawTrail(g *game.Game) {
+	a := smooth(r.Overview)
+	s := r.Scale()
+	w := math.Max(1, s*0.5)
+	for i := 1; i < len(g.Trail); i++ {
+		x0, y0 := r.ToScreen(g.Trail[i-1])
+		x1, y1 := r.ToScreen(g.Trail[i])
+		k := 0.25 + 0.6*float64(i)/float64(len(g.Trail))
+		r.line(x0, y0, x1, y1, w, [3]float64{1, 0.85, 0.6}, a*k)
+	}
+	x, y := r.ToScreen(g.P.Pos)
+	r.glowAt(x, y, math.Max(10, s*5), [3]float64{1, 0.85, 0.6}, a)
 }

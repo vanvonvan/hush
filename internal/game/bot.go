@@ -115,8 +115,7 @@ func (b *Bot) Play(g *Game) Input {
 			in.Throw = true
 			in.Aim = threat.Pos.Add(side.Scale(25)).Add(away.Scale(10))
 		}
-		flee := p.Sub(threat.Pos).Unit().Scale(20).Add(p)
-		b.moveTo(g, &in, g.nearestOpen(flee, 1.5), td > 7)
+		b.moveTo(g, &in, b.escape(g, threat.Pos), !(hunting && td < 16) && td > 7)
 		b.in = in
 		return in
 	}
@@ -164,6 +163,29 @@ func (b *Bot) Play(g *Game) Input {
 	}
 	b.in = in
 	return in
+}
+
+// escape is the open place about 16 cells off that is furthest from the
+// danger, reached in a straight line.
+func (b *Bot) escape(g *Game, danger cave.P) cave.P {
+	p := g.P.Pos
+	best, bs := p, -1.0
+	for k := range 16 {
+		a := float64(k) / 16 * 2 * math.Pi
+		dir := cave.P{X: math.Cos(a), Y: math.Sin(a)}
+		reach := 0.0
+		for d := 1.0; d <= 16; d++ {
+			if !g.fits(p.Add(dir.Scale(d)), g.P.Radius) {
+				break
+			}
+			reach = d
+		}
+		q := p.Add(dir.Scale(reach))
+		if s := q.Dist(danger) + reach*0.5; reach >= 4 && s > bs {
+			best, bs = q, s
+		}
+	}
+	return best
 }
 
 // moveTo sets the input to walk (or creep) along the cave towards to.

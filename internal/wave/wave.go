@@ -83,6 +83,8 @@ type Field struct {
 	Glow [Layers][]float32
 	// Known is how well each cell is known; it fades much more slowly.
 	Known []float32
+	// Seen is the most light each cell has ever had: it never fades.
+	Seen []float32
 
 	Res []*Resonator
 
@@ -110,6 +112,7 @@ func New(w, h int, mat []Material) *Field {
 		f.Glow[l] = make([]float32, n)
 	}
 	f.Known = make([]float32, n)
+	f.Seen = make([]float32, n)
 	f.keep = make([]float32, n)
 	// The border is rock, whatever the map says.
 	for x := range w {
@@ -465,6 +468,9 @@ func (f *Field) glow() {
 			k = min(1, s)
 		}
 		f.Known[i] = k
+		if s > f.Seen[i] {
+			f.Seen[i] = min(1, s)
+		}
 	}
 }
 

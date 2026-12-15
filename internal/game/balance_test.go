@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"os"
 	"testing"
 
@@ -13,13 +14,17 @@ func TestBalance(t *testing.T) {
 	if os.Getenv("HUSH_BALANCE") == "" {
 		t.Skip("set HUSH_BALANCE=1")
 	}
+	skill := 0.7
+	if v := os.Getenv("HUSH_SKILL"); v != "" {
+		fmt.Sscan(v, &skill)
+	}
 	Log = t.Logf
 	defer func() { Log = nil }()
 	for depth := range Depths {
 		won := 0
 		for seed := uint64(1); seed <= 4; seed++ {
 			g := New(cave.Generate(seed*1000+uint64(depth), CaveSpec(depth)), depth, DefaultKit())
-			r := PlayOut(g, NewBot(seed, 0.7), 400)
+			r := PlayOut(g, NewBot(seed, skill), 400)
 			if r.Won {
 				won++
 			}

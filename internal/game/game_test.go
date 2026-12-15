@@ -26,8 +26,10 @@ func arena(w, h int, fill func(x, y int) wave.Material, crystals ...cave.Crystal
 }
 
 // dive starts a game in m with only the given hunters, at the given places.
+// It is a deep dive, so the hunters hear as keenly as they ever do.
 func dive(m *cave.Map, hs ...*Hunter) *Game {
 	g := New(m, 0, DefaultKit())
+	g.Depth = Depths - 1
 	g.Hunters = hs
 	g.Pebbles = nil
 	return g
@@ -550,5 +552,23 @@ func TestMendIsOfferedOnlyWhenHurt(t *testing.T) {
 				t.Fatal("mend offered at full health")
 			}
 		}
+	}
+}
+
+func TestTheFirstCavesForgive(t *testing.T) {
+	heard := func(depth int) bool {
+		g := dive(arena(160, 80, nil), NewHunter(Drifter, at(45, 40)))
+		g.Depth = depth
+		h := g.Hunters[0]
+		g.P.Pos = at(30, 35)
+		heard := false
+		for tick := range 200 {
+			g.Step(Input{MoveY: math.Sin(float64(tick) / 30)})
+			heard = heard || h.State == Hunt || h.State == Listen
+		}
+		return heard
+	}
+	if heard(0) || !heard(Depths-1) {
+		t.Fatal("walking 15 cells off should be forgiven in the first cave and not in the last")
 	}
 }

@@ -98,6 +98,8 @@ type Game struct {
 	Time     float64
 	Ticks    int
 	Events   []Event
+	Trail    []cave.P // where the player has been, every half second
+	endAt    float64
 
 	rng       *rand.Rand
 	clear     []float32
@@ -148,8 +150,8 @@ const Depths = 8
 // Roster is who hunts at a depth.
 func Roster(depth int) []Kind {
 	r := [Depths][]Kind{
-		{Drifter, Drifter},
-		{Drifter, Drifter, Sleeper},
+		{Drifter},
+		{Drifter, Sleeper},
 		{Drifter, Shrieker, Mimic},
 		{Drifter, Drifter, Sleeper, Skitter, Skitter, Skitter},
 		{Drifter, Drifter, Shrieker, Mimic, Sleeper},
@@ -289,9 +291,18 @@ func (g *Game) Step(in Input) {
 	g.stepCrystals()
 	g.stepHunters()
 	g.touch()
+	if g.Over {
+		g.endAt = g.Time
+	}
+	if g.Ticks%30 == 0 {
+		g.Trail = append(g.Trail, g.P.Pos)
+	}
 	g.Time += Dt
 	g.Ticks++
 }
+
+// EndedAt is the time the dive ended.
+func (g *Game) EndedAt() float64 { return g.endAt }
 
 func (g *Game) emit(e Event) { g.Events = append(g.Events, e) }
 
@@ -344,7 +355,7 @@ func (g *Game) move(in Input) {
 		p.Steps++
 		// Footsteps grow with speed: a creep is a whisper, a walk a thud.
 		k := speed / walkSpeed
-		amp := (0.15 + 2.1*k*k) * g.Kit.Hush
+		amp := (0.12 + 1.4*k*k) * g.Kit.Hush
 		g.F.Add(&wave.Source{X: p.Pos.X, Y: p.Pos.Y, Layer: wave.Steps, Amp: amp, Radius: 1.2, Fade: 5})
 		g.noise(p.Pos, amp*0.25, wave.Steps, ByPlayer)
 		g.emit(Event{Kind: Step, At: p.Pos, Gain: k})

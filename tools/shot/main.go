@@ -8,7 +8,8 @@
 // A scene is a short scripted play of the first cave: "low", "mid", "high",
 // "walk", or one of the screens. Add "@TICKS" to stop at another moment,
 // "~SEED" for another cave and "^DEPTH" for a deeper one. "bot" lets the
-// test bot play.
+// test bot play. "ui:NAME" draws one of the game's screens (ui.Stages);
+// "ui" alone draws them all.
 package main
 
 import (
@@ -28,6 +29,7 @@ import (
 	"github.com/vanvonvan/hush/internal/cave"
 	"github.com/vanvonvan/hush/internal/game"
 	"github.com/vanvonvan/hush/internal/render"
+	"github.com/vanvonvan/hush/internal/ui"
 )
 
 var scenes = []string{"low", "mid", "high", "walk", "chord"}
@@ -126,6 +128,15 @@ func (h *host) Update() error {
 	}
 	h.done = true
 	for _, name := range h.only {
+		if strings.HasPrefix(name, "ui:") {
+			img := ebiten.NewImage(h.w, h.h)
+			if err := ui.Stage(name[3:], img); err != nil {
+				log.Fatal(err)
+			}
+			h.save(img, name[3:])
+			img.Deallocate()
+			continue
+		}
 		r := render.New()
 		img := ebiten.NewImage(h.w, h.h)
 		g := play(r, name)
@@ -183,6 +194,12 @@ func main() {
 	flag.BoolVar(&h.perf, "perf", false, "time drawing instead of saving pictures")
 	flag.Parse()
 	h.only = flag.Args()
+	if len(h.only) == 1 && h.only[0] == "ui" {
+		h.only = nil
+		for _, s := range ui.Stages {
+			h.only = append(h.only, "ui:"+s)
+		}
+	}
 	if len(h.only) == 0 {
 		h.only = scenes
 	}
