@@ -38,11 +38,14 @@ type Kit struct {
 	Throw     float64 // how far a stone flies, cells
 	Glow      float64 // how long lit rock stays lit, 1 normal
 	Rest      float64 // seconds unhurtable after a hit
+	Scent     float64 // how fast waiting gives you away, 1 normal
+	Sight     float64 // how long a lit hunter stays visible, 1 normal
+	HeartGain float64 // how fast hearts wake, 1 normal
 }
 
 // DefaultKit is what you start a run with.
 func DefaultKit() Kit {
-	return Kit{MaxHP: 3, MaxStones: 3, Breath: 1.1, Hush: 1, Throw: 38, Glow: 1, Rest: 3}
+	return Kit{MaxHP: 3, MaxStones: 3, Breath: 1.1, Hush: 1, Throw: 38, Glow: 1, Rest: 3, Scent: 1, Sight: 1, HeartGain: 1}
 }
 
 // Player is the small creature you are.
@@ -473,7 +476,7 @@ func (g *Game) stepCrystals() {
 		c.cool -= Dt
 		if c.Heart && !c.Awake {
 			if e := c.R.Heard(g.F, c.Note); e > heartFrom {
-				c.Charge += math.Min(e, 0.02) * heartGain[c.Note] * Dt
+				c.Charge += math.Min(e, 0.02) * heartGain[c.Note] * g.Kit.HeartGain * Dt
 			} else {
 				c.Charge = math.Max(0, c.Charge-Dt*0.02)
 			}
@@ -519,7 +522,7 @@ func (g *Game) touch() {
 		LastHit = fmt.Sprintf("%s state %d after %s at %.0f; last seen %.1fs ago, lit %.2f, player still %.1f", KindName[h.Kind], h.State, h.Why, h.WhyDist, g.Time-h.SeenAt, h.Lit, p.Still)
 		h.State = Stunned
 		h.Timer = 2.5
-		h.Calm = 7
+		h.Calm = 4 + g.Kit.Rest
 		// Knocked back, with a cry everyone hears.
 		away := p.Pos.Sub(h.Pos).Unit()
 		if away == (cave.P{}) {

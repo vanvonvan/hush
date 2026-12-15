@@ -193,7 +193,7 @@ func (g *Game) stepHunter(i int, h *Hunter) {
 	// Seen: any sound on its body lights it, and it fades after.
 	all, _, _ := g.F.Hear(h.Pos.X, h.Pos.Y, wave.AllLayers)
 	lit := math.Min(1, math.Sqrt(all)*9)
-	h.Lit = math.Max(h.Lit*0.975, lit)
+	h.Lit = math.Max(h.Lit*math.Pow(0.975, 1/g.Kit.Sight), lit)
 	if lit > 0.25 {
 		h.SeenAt = g.Time
 	}
@@ -650,7 +650,7 @@ func (g *Game) inMoss(p cave.P) bool { return g.Map.Mat[g.cell(p)] == wave.Moss 
 // Scent is how likely a wandering hunter is to head for the player's
 // smell. It grows the longer the player keeps still: hiding works for a
 // while, waiting for ever doesn't.
-func (g *Game) Scent() float64 { return 0.1 + 0.8*math.Min(1, g.P.Still/50) }
+func (g *Game) Scent() float64 { return 0.1 + 0.8*math.Min(1, g.P.Still*g.Kit.Scent/50) }
 
 // Note is the note a mimic is about to sing back.
 func (h *Hunter) Note() int { return h.echo }

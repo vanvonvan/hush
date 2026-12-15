@@ -463,3 +463,92 @@ func TestSameSeedSameDive(t *testing.T) {
 		t.Fatalf("one seed played twice ended differently: %v, %v", a, b)
 	}
 }
+
+func TestRunGoesDownAndOffersGifts(t *testing.T) {
+	r := NewRun(5)
+	if r.HP != 3 || r.Depth != 0 {
+		t.Fatalf("a new run: HP %d depth %d", r.HP, r.Depth)
+	}
+	g := r.Start()
+	g.Won, g.Over = true, true
+	g.Time = 100
+	g.P.HP = 2
+	r.Finish(g, 1)
+	if r.Depth != 1 || !r.Choose || r.HP != 3 || r.Score != DiveScore(0, 100, 1) {
+		t.Fatalf("after a cleared dive: depth %d choose %v HP %d score %d", r.Depth, r.Choose, r.HP, r.Score)
+	}
+	seen := map[Gift]bool{}
+	for _, o := range r.Offer {
+		if seen[o] {
+			t.Fatal("a gift offered twice")
+		}
+		seen[o] = true
+	}
+	first := r.Offer[0]
+	r.Pick(0)
+	if r.Choose || (first != GiftMend && r.Gifts[first] != 1) {
+		t.Fatal("picking a gift didn't take")
+	}
+	r.Pick(1)
+	if r.Gifts[r.Offer[1]] > 0 && r.Offer[1] != first {
+		t.Fatal("picked a second gift")
+	}
+}
+
+func TestRunEndsOnDeathAndWinsAtTheBottom(t *testing.T) {
+	r := NewRun(5)
+	g := r.Start()
+	g.Over, g.Cause = true, "Drifter"
+	g.P.HP = 0
+	r.Finish(g, 3)
+	if !r.Done || r.Won || r.Cause != "Drifter" {
+		t.Fatal("dying didn't end the run")
+	}
+	r = NewRun(5)
+	for range Depths {
+		g := &Game{Won: true, Over: true, P: Player{HP: 3}}
+		r.Finish(g, 0)
+		if r.Choose {
+			r.Pick(0)
+		}
+	}
+	if !r.Done || !r.Won || r.Depth != Depths-1 {
+		t.Fatalf("eight cleared dives: done %v won %v depth %d", r.Done, r.Won, r.Depth)
+	}
+}
+
+func TestGiftsChangeTheKit(t *testing.T) {
+	r := NewRun(1)
+	base := r.Kit()
+	for g := range NumGifts {
+		r.Gifts[g] = 1
+	}
+	k := r.Kit()
+	if !(k.Hush < base.Hush && k.Breath < base.Breath && k.MaxStones > base.MaxStones && k.MaxHP > base.MaxHP &&
+		k.Throw > base.Throw && k.Glow > base.Glow && k.Scent < base.Scent && k.Rest > base.Rest && k.Sight > base.Sight && k.HeartGain > base.HeartGain) {
+		t.Fatalf("gifts didn't all help: %+v vs %+v", k, base)
+	}
+}
+
+func TestDailySeedIsTheSameAllDay(t *testing.T) {
+	if DailySeed("2026-12-15") != DailySeed("2026-12-15") || DailySeed("2026-12-15") == DailySeed("2026-12-16") {
+		t.Fatal("daily seeds wrong")
+	}
+	a, b := NewRun(DailySeed("2026-12-15")).Cave(), NewRun(DailySeed("2026-12-15")).Cave()
+	if a.Start != b.Start || a.Exit != b.Exit {
+		t.Fatal("the daily cave differs")
+	}
+}
+
+func TestMendIsOfferedOnlyWhenHurt(t *testing.T) {
+	for seed := uint64(1); seed < 40; seed++ {
+		r := NewRun(seed)
+		g := &Game{Won: true, Over: true, P: Player{HP: 3}}
+		r.Finish(g, 0)
+		for _, o := range r.Offer {
+			if o == GiftMend {
+				t.Fatal("mend offered at full health")
+			}
+		}
+	}
+}
