@@ -247,6 +247,11 @@ func (a *App) hear(g *game.Game, prev screen) {
 	if g == f.g {
 		m.Danger = f.hunted
 	}
+	if g == f.g && !f.stepped {
+		// Paused: the cave holds its breath.
+		m.Ears, m.Dark, m.Breath = [3][2]float64{}, 0, 0
+		m.Drone, m.Danger = 0.4, m.Danger*0.4
+	}
 	if g == f.demo {
 		for n := range m.Ears {
 			m.Ears[n][0] *= 0.25

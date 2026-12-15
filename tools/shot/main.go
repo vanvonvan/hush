@@ -128,6 +128,21 @@ func (h *host) Update() error {
 	}
 	h.done = true
 	for _, name := range h.only {
+		if strings.HasPrefix(name, "art:") {
+			w, ht := h.w, h.h
+			switch name[4:] {
+			case "icon":
+				w, ht = 1024, 1024
+			case "banner":
+				w, ht = 1600, 500
+			case "social-preview":
+				w, ht = 1280, 640
+			}
+			img := ebiten.NewImage(w, ht)
+			ui.PaintArt(name[4:], img)
+			h.save(img, name[4:])
+			continue
+		}
 		if strings.HasPrefix(name, "ui:") {
 			img := ebiten.NewImage(h.w, h.h)
 			if err := ui.Stage(name[3:], img); err != nil {

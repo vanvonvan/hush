@@ -153,11 +153,11 @@ func Roster(depth int) []Kind {
 		{Drifter},
 		{Drifter, Sleeper},
 		{Drifter, Shrieker, Mimic},
-		{Drifter, Drifter, Sleeper, Skitter, Skitter, Skitter},
+		{Drifter, Sleeper, Skitter, Skitter},
 		{Drifter, Drifter, Shrieker, Mimic, Sleeper},
-		{Drifter, Drifter, Shrieker, Sleeper, Skitter, Skitter, Skitter, Skitter},
+		{Drifter, Drifter, Shrieker, Sleeper, Skitter, Skitter, Skitter},
 		{Drifter, Drifter, Drifter, Shrieker, Shrieker, Mimic, Sleeper},
-		{Drifter, Drifter, Drifter, Shrieker, Shrieker, Mimic, Sleeper, Sleeper, Skitter, Skitter, Skitter, Skitter},
+		{Drifter, Drifter, Drifter, Shrieker, Shrieker, Mimic, Sleeper, Sleeper, Skitter, Skitter, Skitter},
 	}
 	return r[max(0, min(depth, Depths-1))]
 }
@@ -533,7 +533,7 @@ func (g *Game) touch() {
 		LastHit = fmt.Sprintf("%s state %d after %s at %.0f; last seen %.1fs ago, lit %.2f, player still %.1f", KindName[h.Kind], h.State, h.Why, h.WhyDist, g.Time-h.SeenAt, h.Lit, p.Still)
 		h.State = Stunned
 		h.Timer = 2.5
-		h.Calm = 4 + g.Kit.Rest
+		h.Calm = 9 + g.Kit.Rest
 		// Knocked back, with a cry everyone hears.
 		away := p.Pos.Sub(h.Pos).Unit()
 		if away == (cave.P{}) {

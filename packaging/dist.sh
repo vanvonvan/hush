@@ -17,7 +17,7 @@ build() { # os arch file
 # The licences of everything that is inside the program.
 notices=$work/THIRD-PARTY-LICENSES.txt
 {
-	echo "Lastlight contains the following software and fonts."
+	echo "Hush contains the following software and fonts."
 	for target in darwin linux; do
 		CGO_ENABLED=0 GOOS=$target go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' .
 	done | sort -u | while read -r path ver dir; do
@@ -34,22 +34,22 @@ notices=$work/THIRD-PARTY-LICENSES.txt
 } > "$notices"
 
 # One Mac app for Apple Silicon and Intel.
-build darwin arm64 "$work/lastlight-arm64"
-build darwin amd64 "$work/lastlight-amd64"
-lipo -create -output "$work/lastlight" "$work/lastlight-arm64" "$work/lastlight-amd64"
-packaging/app.sh "$work/lastlight" "$version" "$work/Lastlight.app" "$notices"
-ditto -c -k --keepParent "$work/Lastlight.app" "$out/Lastlight-$version-macos.zip"
+build darwin arm64 "$work/hush-arm64"
+build darwin amd64 "$work/hush-amd64"
+lipo -create -output "$work/hush" "$work/hush-arm64" "$work/hush-amd64"
+packaging/app.sh "$work/hush" "$version" "$work/Hush.app" "$notices"
+ditto -c -k --keepParent "$work/Hush.app" "$out/Hush-$version-macos.zip"
 
 # Linux
 for pair in amd64:x86_64 arm64:arm64; do
-	name=Lastlight-$version-linux-${pair#*:}
+	name=Hush-$version-linux-${pair#*:}
 	mkdir "$work/$name"
-	build linux "${pair%:*}" "$work/$name/lastlight"
+	build linux "${pair%:*}" "$work/$name/hush"
 	cp LICENSE "$notices" "$work/$name/"
-	sips -z 256 256 assets/icon.png --out "$work/$name/lastlight.png" > /dev/null
+	sips -z 256 256 assets/icon.png --out "$work/$name/hush.png" > /dev/null
 	COPYFILE_DISABLE=1 tar --no-xattrs --uid 0 --gid 0 -czf "$out/$name.tar.gz" -C "$work" "$name"
 done
 
-(cd "$out" && shasum -a 256 Lastlight-"$version"-* > SHA256SUMS.txt)
+(cd "$out" && shasum -a 256 Hush-"$version"-* > SHA256SUMS.txt)
 echo
 ls -lh "$out"

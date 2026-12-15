@@ -56,7 +56,7 @@ var kinds = [NumKinds]kindInfo{
 	Sleeper:  {radius: 4.2, wander: 0, hunt: 24, hear: 1.6e-3, sense: 0, harmful: true, click: 3.5, clickAmp: 0.7},
 	Shrieker: {radius: 2.6, wander: 4, hunt: 30, hear: 6e-4, sense: 0, harmful: true},
 	Mimic:    {radius: 2.0, wander: 0, hunt: 0, hear: 2.5e-4, sense: 0, harmful: true},
-	Skitter:  {radius: 1.1, wander: 13, hunt: 22, hear: 1.2e-4, sense: 0.5, harmful: true, click: 0.9, clickAmp: 0.25},
+	Skitter:  {radius: 1.1, wander: 13, hunt: 17, hear: 1.2e-4, sense: 0.5, harmful: true, click: 0.9, clickAmp: 0.25},
 }
 
 // Hunter is one creature of the dark.
@@ -657,4 +657,4 @@ func (h *Hunter) Note() int { return h.echo }
 
 // dull is how much harder the hunters of this depth are to wake: the
 // first caves forgive more.
-func (g *Game) dull() float64 { return max(1, 2.4-0.35*float64(g.Depth)) }
+func (g *Game) dull() float64 { return max(1, 2.4-0.2*float64(g.Depth)) }

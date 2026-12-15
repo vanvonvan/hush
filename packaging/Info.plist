@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key><string>Lastlight</string>
-	<key>CFBundleDisplayName</key><string>Lastlight</string>
-	<key>CFBundleIdentifier</key><string>io.github.vanvonvan.lastlight</string>
-	<key>CFBundleExecutable</key><string>lastlight</string>
-	<key>CFBundleIconFile</key><string>lastlight</string>
+	<key>CFBundleName</key><string>Hush</string>
+	<key>CFBundleDisplayName</key><string>Hush</string>
+	<key>CFBundleIdentifier</key><string>io.github.vanvonvan.hush</string>
+	<key>CFBundleExecutable</key><string>hush</string>
+	<key>CFBundleIconFile</key><string>hush</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
 	<key>CFBundleVersion</key><string>@VERSION@</string>
