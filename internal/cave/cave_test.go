@@ -35,7 +35,7 @@ func TestSameSeedSameCave(t *testing.T) {
 func TestEveryCaveIsPlayable(t *testing.T) {
 	for seed := uint64(1); seed <= 60; seed++ {
 		m := Generate(seed, spec)
-		at := func(p P) int { return int(math.Round(p.Y))*m.W + int(math.Round(p.X)) }
+		at := func(p P) int { return int(math.Floor(p.Y))*m.W + int(math.Floor(p.X)) }
 		if !m.Open(m.Start) || !m.Open(m.Exit) {
 			t.Fatalf("seed %d: start or exit in rock", seed)
 		}

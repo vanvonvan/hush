@@ -20,7 +20,7 @@ type Resonator struct {
 func (f *Field) AddResonator(x, y, radius, omega float64, layer int) *Resonator {
 	r := &Resonator{X: x, Y: y, Omega: omega, Q: 40, Layer: layer, Gain: 0.35}
 	rr := int(math.Ceil(radius)) + 2
-	cx, cy := int(math.Round(x)), int(math.Round(y))
+	cx, cy := int(math.Floor(x)), int(math.Floor(y))
 	seen := map[int32]bool{}
 	for yy := cy - rr; yy <= cy+rr; yy++ {
 		for xx := cx - rr; xx <= cx+rr; xx++ {
@@ -75,4 +75,18 @@ func (r *Resonator) step(f *Field) {
 	for _, i := range r.ring {
 		u[i] += out
 	}
+}
+
+// Heard is the sound energy of one layer in the air round the crystal.
+func (r *Resonator) Heard(f *Field, l int) float64 {
+	if len(r.ring) == 0 {
+		return 0
+	}
+	u, p := f.U[l], f.P[l]
+	var e float64
+	for _, i := range r.ring {
+		v := float64(u[i] - p[i])
+		e += float64(u[i])*float64(u[i]) + v*v/C2
+	}
+	return e / float64(len(r.ring))
 }

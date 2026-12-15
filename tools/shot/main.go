@@ -50,7 +50,7 @@ func play(r *render.Renderer, name string) *game.Game {
 		stop, _ = strconv.Atoi(name[i+1:])
 		name = name[:i]
 	}
-	g := game.New(cave.Generate(seed, game.CaveSpec(0)))
+	g := game.New(cave.Generate(seed, game.CaveSpec(0)), 0, game.DefaultKit())
 	script := func(t int) game.Input {
 		in := game.Input{}
 		switch name {

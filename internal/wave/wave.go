@@ -85,6 +85,9 @@ type Field struct {
 
 	Res []*Resonator
 
+	// GlowKeep is how much of lit rock's light stays each tick.
+	GlowKeep float32
+
 	keep    []float32 // how much of each cell's motion is kept each step
 	edge    []int32   // solid cells next to air
 	edgeNb  [][4]int32
@@ -98,7 +101,7 @@ type Field struct {
 
 // New makes a silent field over the given materials, laid out row by row.
 func New(w, h int, mat []Material) *Field {
-	f := &Field{W: w, H: h, Mat: mat, workers: max(1, min(runtime.NumCPU(), 8))}
+	f := &Field{W: w, H: h, Mat: mat, workers: max(1, min(runtime.NumCPU(), 8)), GlowKeep: rockKeep}
 	n := w * h
 	for l := range Layers {
 		f.U[l] = make([]float32, n)
@@ -258,7 +261,7 @@ func (f *Field) Move(s *Source, x, y float64) {
 func (f *Field) place(s *Source) bool {
 	s.cells, s.weights = nil, nil
 	r := int(math.Ceil(s.Radius * 2))
-	cx, cy := int(math.Round(s.X)), int(math.Round(s.Y))
+	cx, cy := int(math.Floor(s.X)), int(math.Floor(s.Y))
 	var sum float32
 	for y := cy - r; y <= cy+r; y++ {
 		for x := cx - r; x <= cx+r; x++ {
@@ -269,7 +272,7 @@ func (f *Field) place(s *Source) bool {
 			if f.Mat[i].Solid() {
 				continue
 			}
-			dx, dy := float64(x)-s.X, float64(y)-s.Y
+			dx, dy := float64(x)+0.5-s.X, float64(y)+0.5-s.Y
 			wgt := float32(math.Exp(-(dx*dx + dy*dy) / (s.Radius * s.Radius)))
 			if wgt < 0.02 {
 				continue
@@ -412,7 +415,7 @@ func (f *Field) glow() {
 			for l := range Layers {
 				u, g := f.U[l], f.Glow[l]
 				for i := i0; i < i1; i++ {
-					v := g[i] * rockKeep
+					v := g[i] * f.GlowKeep
 					if f.keep[i] != 0 {
 						v = g[i] * glowKeep
 						a := u[i]
@@ -466,6 +469,7 @@ func (f *Field) glow() {
 
 // At is the field of one layer at a point, read between cells.
 func (f *Field) At(l int, x, y float64) float64 {
+	x, y = x-0.5, y-0.5
 	x, y = clampF(x, 0, float64(f.W-1)), clampF(y, 0, float64(f.H-1))
 	x0, y0 := int(x), int(y)
 	x1, y1 := min(x0+1, f.W-1), min(y0+1, f.H-1)
@@ -481,7 +485,7 @@ func (f *Field) At(l int, x, y float64) float64 {
 // travelling in (the energy flux), not normalised. A listener finds the
 // sound's source by going against the flux.
 func (f *Field) Hear(x, y float64, mask int) (energy, fx, fy float64) {
-	cx, cy := int(math.Round(x)), int(math.Round(y))
+	cx, cy := int(math.Floor(x)), int(math.Floor(y))
 	if cx < 1 || cy < 1 || cx >= f.W-1 || cy >= f.H-1 {
 		return 0, 0, 0
 	}

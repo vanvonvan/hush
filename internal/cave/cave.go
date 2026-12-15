@@ -15,6 +15,21 @@ type P struct{ X, Y float64 }
 // Dist is the distance between two points.
 func (a P) Dist(b P) float64 { return math.Hypot(a.X-b.X, a.Y-b.Y) }
 
+// Add, Sub and Scale are vector sums.
+func (a P) Add(b P) P         { return P{a.X + b.X, a.Y + b.Y} }
+func (a P) Sub(b P) P         { return P{a.X - b.X, a.Y - b.Y} }
+func (a P) Scale(k float64) P { return P{a.X * k, a.Y * k} }
+func (a P) Len() float64      { return math.Hypot(a.X, a.Y) }
+
+// Unit is a in length 1, or zero.
+func (a P) Unit() P {
+	l := a.Len()
+	if l == 0 {
+		return a
+	}
+	return P{a.X / l, a.Y / l}
+}
+
 // Crystal is a cluster of crystal in a wall, tuned to one of the three notes.
 type Crystal struct {
 	At     P
@@ -174,6 +189,14 @@ func try(r *rand.Rand, s Spec) *Map {
 	for range s.Moss {
 		m.placeMoss(r)
 	}
+	// 7. Crystals can wall off a pocket: fill those with rock.
+	m.Dist = m.walk(m.Start)
+	for i, c := range m.Mat {
+		if !c.Solid() && m.Dist[i] < 0 {
+			m.Mat[i] = wave.Rock
+			m.Shape[i] = 1
+		}
+	}
 	return m
 }
 
@@ -324,7 +347,7 @@ func (m *Map) open(x, y int) bool {
 }
 
 // Open reports whether a point is out of the rock.
-func (m *Map) Open(p P) bool { return m.open(int(math.Round(p.X)), int(math.Round(p.Y))) }
+func (m *Map) Open(p P) bool { return m.open(int(math.Floor(p.X)), int(math.Floor(p.Y))) }
 
 // space is how far a point is from the nearest rock, in cells, up to 12.
 func (m *Map) space(p P) float64 {
@@ -393,7 +416,7 @@ func (m *Map) walk(p P) []int32 {
 	for i := range d {
 		d[i] = -1
 	}
-	s := int(math.Round(p.Y))*m.W + int(math.Round(p.X))
+	s := int(math.Floor(p.Y))*m.W + int(math.Floor(p.X))
 	if s < 0 || s >= len(d) || m.Mat[s].Solid() {
 		return d
 	}
@@ -473,7 +496,7 @@ func (m *Map) placeCrystal(r *rand.Rand, note int, heart bool) (Crystal, bool) {
 		c := Crystal{At: at, Radius: rad, Note: note, Heart: heart}
 		m.stamp(at, rad, wave.Crystal)
 		m.Dist = m.walk(m.Start)
-		if m.Dist[int(math.Round(m.Exit.Y))*m.W+int(math.Round(m.Exit.X))] < 0 {
+		if m.Dist[int(math.Floor(m.Exit.Y))*m.W+int(math.Floor(m.Exit.X))] < 0 {
 			return Crystal{}, false
 		}
 		return c, true
@@ -568,4 +591,66 @@ func (n noise) at(x, y float64) float64 {
 	a := n.hash(ix, iy)*(1-tx) + n.hash(ix+1, iy)*tx
 	b := n.hash(ix, iy+1)*(1-tx) + n.hash(ix+1, iy+1)*tx
 	return a*(1-ty) + b*ty
+}
+
+// Clearance is, for each cell, how far it is from the nearest rock, in
+// cells (0 in rock).
+func (m *Map) Clearance() []float32 {
+	w, h := m.W, m.H
+	d := make([]float32, w*h)
+	for i, c := range m.Mat {
+		if c.Solid() {
+			d[i] = 0
+		} else {
+			d[i] = 1e9
+		}
+	}
+	const a, b = 1.0, 1.4142
+	for y := range h {
+		for x := range w {
+			i := y*w + x
+			if x > 0 {
+				d[i] = min(d[i], d[i-1]+a)
+			}
+			if y > 0 {
+				d[i] = min(d[i], d[i-w]+a)
+				if x > 0 {
+					d[i] = min(d[i], d[i-w-1]+b)
+				}
+				if x < w-1 {
+					d[i] = min(d[i], d[i-w+1]+b)
+				}
+			}
+		}
+	}
+	for y := h - 1; y >= 0; y-- {
+		for x := w - 1; x >= 0; x-- {
+			i := y*w + x
+			if x < w-1 {
+				d[i] = min(d[i], d[i+1]+a)
+			}
+			if y < h-1 {
+				d[i] = min(d[i], d[i+w]+a)
+				if x < w-1 {
+					d[i] = min(d[i], d[i+w+1]+b)
+				}
+				if x > 0 {
+					d[i] = min(d[i], d[i+w-1]+b)
+				}
+			}
+		}
+	}
+	return d
+}
+
+// Build makes a cave from materials laid out by hand (for tests and
+// tutorials). Crystals are stamped into the rock where they are given.
+func Build(w, h int, mat []wave.Material, start, exit P, crystals []Crystal) *Map {
+	m := &Map{W: w, H: h, Mat: mat, Start: start, Exit: exit}
+	for _, c := range crystals {
+		m.stamp(c.At, c.Radius, wave.Crystal)
+		m.Crystals = append(m.Crystals, c)
+	}
+	m.Dist = m.walk(start)
+	return m
 }

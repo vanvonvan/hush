@@ -340,7 +340,7 @@ func (r *Renderer) drawPlayer(g *game.Game) {
 	r.glowAt(x, y, s*1.2, [3]float64{1, 1, 1}, 1)
 	for n := range 3 {
 		if h := g.P.Held[n]; h > 0 {
-			k := game.Loudness(h)
+			k := g.Loudness(h)
 			r.glowAt(x, y, s*(2+4*k), NoteColor(n), 0.25+0.5*k)
 		}
 		if src := g.P.Notes[n]; src != nil && !src.Done() {
