@@ -1,0 +1,148 @@
+// Command shot runs the real renderer without a visible window and saves
+// pictures.
+//
+//	go run ./tools/shot -out build/shots              every scene
+//	go run ./tools/shot -perf low                     time a frame
+//	go run ./tools/shot -w 2880 -h 1800 low           at Retina size
+//
+// A scene is a short scripted play of the first cave: "low", "mid", "high",
+// "walk", or one of the screens. Add "@TICKS" to stop at another moment,
+// and "~SEED" for another cave.
+package main
+
+import (
+	"flag"
+	"image"
+	"image/png"
+	"log"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/vanvonvan/hush/internal/cave"
+	"github.com/vanvonvan/hush/internal/game"
+	"github.com/vanvonvan/hush/internal/render"
+)
+
+var scenes = []string{"low", "mid", "high", "walk", "chord"}
+
+type host struct {
+	out  string
+	w, h int
+	perf bool
+	only []string
+	done bool
+}
+
+// play runs a scene's script and returns the game at its end.
+func play(r *render.Renderer, name string) *game.Game {
+	seed := uint64(1)
+	if i := strings.Index(name, "~"); i >= 0 {
+		seed, _ = strconv.ParseUint(name[i+1:], 10, 64)
+		name = name[:i]
+	}
+	stop := 0
+	if i := strings.Index(name, "@"); i >= 0 {
+		stop, _ = strconv.Atoi(name[i+1:])
+		name = name[:i]
+	}
+	g := game.New(cave.Generate(seed, game.CaveSpec(0)))
+	script := func(t int) game.Input {
+		in := game.Input{}
+		switch name {
+		case "low", "mid", "high":
+			n := map[string]int{"low": 0, "mid": 1, "high": 2}[name]
+			in.Sing[n] = t >= 20 && t < 50
+		case "walk":
+			in.MoveX, in.MoveY = 1, 0.3
+		case "chord":
+			in.Sing = [3]bool{t < 40, t > 20 && t < 60, t > 40 && t < 80}
+			in.MoveX = 0.5
+		}
+		return in
+	}
+	if stop == 0 {
+		stop = map[string]int{"low": 85, "mid": 80, "high": 72, "walk": 150, "chord": 120}[name]
+	}
+	for t := range stop {
+		g.Step(script(t))
+		r.Time += game.Dt
+	}
+	return g
+}
+
+func (h *host) Update() error {
+	if h.done {
+		return ebiten.Termination
+	}
+	h.done = true
+	for _, name := range h.only {
+		r := render.New()
+		img := ebiten.NewImage(h.w, h.h)
+		g := play(r, name)
+		if h.perf {
+			px := make([]byte, 4)
+			sync := func() { img.SubImage(image.Rect(0, 0, 1, 1)).(*ebiten.Image).ReadPixels(px) }
+			r.Draw(img, g)
+			sync()
+			const n = 40
+			start := time.Now()
+			for range n {
+				g.Step(game.Input{})
+			}
+			sim := time.Since(start)
+			start = time.Now()
+			for range n {
+				r.Draw(img, g)
+			}
+			cpu := time.Since(start)
+			sync()
+			log.Printf("%s at %dx%d: drawing %.2f ms (CPU %.2f), a tick of sound %.2f ms", name, h.w, h.h,
+				float64(time.Since(start).Microseconds())/1000/n, float64(cpu.Microseconds())/1000/n, float64(sim.Microseconds())/1000/n)
+			continue
+		}
+		r.Draw(img, g)
+		h.save(img, strings.NewReplacer("@", "-", "~", "-s").Replace(name))
+		img.Deallocate()
+	}
+	return ebiten.Termination
+}
+
+func (h *host) save(img *ebiten.Image, name string) {
+	pix := image.NewRGBA(img.Bounds())
+	img.ReadPixels(pix.Pix)
+	path := filepath.Join(h.out, name+".png")
+	os.MkdirAll(h.out, 0o755)
+	f, err := os.Create(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, pix); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func (h *host) Draw(*ebiten.Image)          {}
+func (h *host) Layout(w, h2 int) (int, int) { return w, h2 }
+
+func main() {
+	h := &host{}
+	flag.StringVar(&h.out, "out", "build/shots", "folder for the pictures")
+	flag.IntVar(&h.w, "w", 1600, "width in pixels")
+	flag.IntVar(&h.h, "h", 1000, "height in pixels")
+	flag.BoolVar(&h.perf, "perf", false, "time drawing instead of saving pictures")
+	flag.Parse()
+	h.only = flag.Args()
+	if len(h.only) == 0 {
+		h.only = scenes
+	}
+	ebiten.SetWindowVisible(false)
+	if err := ebiten.RunGame(h); err != nil {
+		log.Fatal(err)
+	}
+}

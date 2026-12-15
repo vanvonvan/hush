@@ -1,0 +1,134 @@
+//kage:unit pixels
+
+package main
+
+// The cave, one screen pixel at a time. The sources are the size of the cave
+// in cells: 0 the live waves (one layer a channel), 1 the glow they leave,
+// 2 the rock's shape (signed distance, material, crystal note, how well the
+// place is known).
+
+var Time float
+var Cell float // screen pixels a cell
+var LowC vec3
+var MidC vec3
+var HighC vec3
+var OtherC vec3
+var Memory vec3
+
+func hash(p vec2) float {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
+}
+
+func vnoise(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	f = f * f * (3 - 2*f)
+	a := hash(i)
+	b := hash(i + vec2(1, 0))
+	c := hash(i + vec2(0, 1))
+	d := hash(i + vec2(1, 1))
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y)
+}
+
+func decode(e vec4) vec4 {
+	s := e*255.0/127.0 - 128.0/127.0
+	return sign(s) * s * s
+}
+
+func Fragment(dst vec4, src vec2) vec4 {
+	o := imageSrc0Origin()
+	sz := imageSrc0Size()
+	p := src - o // in cells
+	q := p - 0.5
+	i := floor(q)
+	f := q - i
+	lim := sz - 1
+	p00 := clamp(i, vec2(0), lim) + o
+	p10 := clamp(i+vec2(1, 0), vec2(0), lim) + o
+	p01 := clamp(i+vec2(0, 1), vec2(0), lim) + o
+	p11 := clamp(i+vec2(1, 1), vec2(0), lim) + o
+
+	a00 := decode(imageSrc0UnsafeAt(p00))
+	a10 := decode(imageSrc0UnsafeAt(p10))
+	a01 := decode(imageSrc0UnsafeAt(p01))
+	a11 := decode(imageSrc0UnsafeAt(p11))
+	amp := mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y)
+
+	g00 := imageSrc1UnsafeAtFromSrc0Pos(p00)
+	g10 := imageSrc1UnsafeAtFromSrc0Pos(p10)
+	g01 := imageSrc1UnsafeAtFromSrc0Pos(p01)
+	g11 := imageSrc1UnsafeAtFromSrc0Pos(p11)
+	gl := mix(mix(g00, g10, f.x), mix(g01, g11, f.x), f.y)
+	gl = gl * gl * 2
+
+	s00 := imageSrc2UnsafeAtFromSrc0Pos(p00)
+	s10 := imageSrc2UnsafeAtFromSrc0Pos(p10)
+	s01 := imageSrc2UnsafeAtFromSrc0Pos(p01)
+	s11 := imageSrc2UnsafeAtFromSrc0Pos(p11)
+	st := mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y)
+	d00 := s00.r*255/16 - 8
+	d10 := s10.r*255/16 - 8
+	d01 := s01.r*255/16 - 8
+	d11 := s11.r*255/16 - 8
+	sd := mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y)
+	grad := vec2(mix(d10-d00, d11-d01, f.y), mix(d01-d00, d11-d10, f.x))
+	known := st.a
+
+	// What it is made of, blended between cells so edges are smooth.
+	mossK := mix(mix(step(1.5, s00.g*255/60)*step(s00.g*255/60, 2.5), step(1.5, s10.g*255/60)*step(s10.g*255/60, 2.5), f.x),
+		mix(step(1.5, s01.g*255/60)*step(s01.g*255/60, 2.5), step(1.5, s11.g*255/60)*step(s11.g*255/60, 2.5), f.x), f.y)
+	crysK := mix(mix(step(0.5, s00.b), step(0.5, s10.b), f.x), mix(step(0.5, s01.b), step(0.5, s11.b), f.x), f.y)
+	note := floor(max(max(s00.b, s10.b), max(s01.b, s11.b))*255/60+0.5) - 1
+
+	pal0 := LowC
+	pal1 := MidC
+	pal2 := HighC
+	pal3 := OtherC
+	light := pal0*gl.r + pal1*gl.g + pal2*gl.b + pal3*gl.a
+
+	// Open cave: the waves themselves, bright on the crest.
+	crest := max(amp, vec4(0))
+	trough := max(-amp, vec4(0))
+	wv := sqrt(crest)*0.95 + sqrt(trough)*0.18
+	wv = wv * wv * 0.5 + wv * 0.5
+	air := pal0*wv.r + pal1*wv.g + pal2*wv.b + pal3*wv.a
+	air += light * 0.05
+	grain := vnoise(p*1.7) * 0.6 + vnoise(p*5.3)*0.4
+	air += Memory * known * 0.05 * grain
+	if mossK > 0 { // moss: dark velvet that drinks the light
+		fuzz := vnoise(p*3.1+vec2(Time*0.05, 0))*0.6 + vnoise(p*9.7)*0.4
+		moss := air*0.5 + vec3(0.03, 0.10, 0.06)*(0.15+known*0.8)*fuzz + vec3(0.05, 0.22, 0.12)*length(light)*0.25*fuzz
+		air = mix(air, moss, smoothstep(0.3, 0.7, mossK))
+	}
+
+	// Rock: lit on the face the sound reached, carved by its own grain.
+	depth := max(sd, 0)
+	n := normalize(-grad + vec2(0.0001, 0))
+	stone := vnoise(p*0.9)*0.5 + vnoise(p*2.7)*0.3 + vnoise(p*8.1)*0.2
+	strata := 0.75 + 0.25*sin(p.y*0.9+vnoise(p*0.3)*6)
+	tilt := 0.55 + 0.45*dot(n, normalize(vec2(-0.5, -0.8)))
+	face := exp(-depth*0.6) * (0.55 + 0.6*stone*strata) * (0.6 + 0.5*tilt)
+	rock := sqrt(light) * face * 1.3
+	rim := smoothstep(1.4, 0.0, depth)
+	rock += Memory * known * rim * (0.35 + 0.3*stone)
+	rock += Memory * known * exp(-depth*0.35) * 0.035 * stone * strata
+
+	if crysK > 0.05 && note >= 0 { // crystal: faceted, glowing in its note's colour
+		pc := pal0
+		if note == 1 {
+			pc = pal1
+		}
+		if note == 2 {
+			pc = pal2
+		}
+		facet := abs(sin(p.x*1.3+p.y*0.7)) * 0.5 + abs(sin(p.x*-0.6+p.y*1.4))*0.5
+		pulse := 0.5 + 0.5*sin(Time*1.7+p.x*0.2)
+		cr := pc*(0.16+0.08*pulse)*(0.6+0.8*facet) + light*(0.7+0.6*facet) + pc*length(light)*0.8
+		rock = mix(rock, cr, smoothstep(0.35, 0.65, crysK))
+	}
+
+	aa := 1.2 / Cell
+	k := smoothstep(-aa, aa, sd)
+	c := mix(air, rock, k)
+	return vec4(c, 1)
+}
