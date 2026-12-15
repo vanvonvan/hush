@@ -16,6 +16,7 @@ import (
 	"image"
 	"image/png"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -60,6 +61,33 @@ func play(r *render.Renderer, name string) *game.Game {
 		name = name[:i]
 	}
 	g := game.New(cave.Generate(seed, game.CaveSpec(depth)), depth, game.DefaultKit())
+	if strings.HasPrefix(name, "meet-") {
+		// One hunter of a kind, 18 cells off, and a middle note sung at it.
+		k := map[string]game.Kind{"drifter": game.Drifter, "sleeper": game.Sleeper, "shrieker": game.Shrieker, "mimic": game.Mimic, "skitter": game.Skitter}[name[5:]]
+		g.Hunters = nil
+		at := g.P.Pos
+		for _, a := range []float64{0, 0.8, -0.8, 1.6, -1.6, 2.4, 3.1} {
+			q := cave.P{X: at.X + 18*math.Cos(a), Y: at.Y + 18*math.Sin(a)}
+			if g.Map.Open(q) {
+				at = q
+				break
+			}
+		}
+		h := game.NewHunter(k, at)
+		h.Face = math.Atan2(g.P.Pos.Y-at.Y, g.P.Pos.X-at.X)
+		g.Hunters = append(g.Hunters, h)
+		if stop == 0 {
+			stop = 50
+		}
+		for t := range stop {
+			var in game.Input
+			in.Sing[1] = t >= 5 && t < 30
+			g.Step(in)
+			h.Pos = at
+			r.Time += game.Dt
+		}
+		return g
+	}
 	if name == "bot" {
 		b := game.NewBot(1, 0.7)
 		for range stop {

@@ -50,7 +50,7 @@ func TestSoundTakesTimeToArrive(t *testing.T) {
 			arrive = tick
 		}
 	}
-	want := far / Speed / Steps // ticks
+	want := far / Speed / PerTick // ticks
 	if arrive < 0 || math.Abs(float64(arrive)-want) > want*0.25 {
 		t.Fatalf("sound 150 cells off arrived after %d ticks, want about %.0f", arrive, want)
 	}

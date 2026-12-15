@@ -17,7 +17,8 @@ const (
 	Low = iota
 	Mid
 	High
-	Other // hunters, crystals, stones
+	Other // the hunters' own sounds
+	Steps // the player's footsteps: heard by all, drawn faintly
 	Layers
 )
 
@@ -28,8 +29,8 @@ const C2 = 0.45
 // Speed is how far sound goes in one step, in cells.
 var Speed = math.Sqrt(C2)
 
-// Steps is how many steps the field takes each tick (1/60 s).
-const Steps = 4
+// PerTick is how many steps the field takes each tick (1/60 s).
+const PerTick = 4
 
 // Omega is the angular speed, in radians a step, of a note whose waves are
 // lambda cells long.
@@ -346,9 +347,9 @@ func (f *Field) push() {
 	}
 }
 
-// Tick moves the sound on by one tick (Steps steps) and updates the glow.
+// Tick moves the sound on by one tick (PerTick steps) and updates the glow.
 func (f *Field) Tick() {
-	for range Steps {
+	for range PerTick {
 		f.push()
 		f.step()
 		f.Step++
@@ -458,7 +459,7 @@ func (f *Field) glow() {
 		}
 	}
 	for i := range n {
-		s := f.Glow[0][i] + f.Glow[1][i] + f.Glow[2][i] + f.Glow[3][i]
+		s := f.Glow[0][i] + f.Glow[1][i] + f.Glow[2][i] + f.Glow[3][i] + f.Glow[4][i]*0.3
 		k := f.Known[i] * knownKeep
 		if s > k {
 			k = min(1, s)

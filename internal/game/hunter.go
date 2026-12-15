@@ -128,7 +128,7 @@ func (g *Game) noise(at cave.P, loud float64, layer, by int) {
 }
 
 // ticksPerCell is how long sound takes to cross a cell, in ticks.
-var ticksPerCell = 1 / (wave.Speed * wave.Steps)
+var ticksPerCell = 1 / (wave.Speed * wave.PerTick)
 
 // source works out which noise a hunter at p is hearing now: one that has
 // had time to arrive, not long ago, and the loudest of those from here.
@@ -153,10 +153,10 @@ func (g *Game) source(h *Hunter, self int) (Noise, bool) {
 
 // Heard is what hunters listen to: the player's notes and steps, stones,
 // crystals, and a mimic's copies.
-const Heard = 1<<wave.Low | 1<<wave.Mid | 1<<wave.High
+const Heard = 1<<wave.Low | 1<<wave.Mid | 1<<wave.High | 1<<wave.Steps
 
-// newHunter puts a hunter of kind k at p.
-func newHunter(k Kind, p cave.P) *Hunter {
+// NewHunter puts a hunter of kind k at p.
+func NewHunter(k Kind, p cave.P) *Hunter {
 	h := &Hunter{Kind: k, Pos: p, Home: p, Goal: p, Radius: kinds[k].radius, flowTo: -1}
 	switch k {
 	case Sleeper:

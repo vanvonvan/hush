@@ -55,7 +55,7 @@ func sing(n, held int) func(int) Input {
 func at(x, y float64) cave.P { return cave.P{X: x, Y: y} }
 
 func TestDrifterGoesToALoudNote(t *testing.T) {
-	g := dive(arena(160, 80, nil), newHunter(Drifter, at(120, 40)))
+	g := dive(arena(160, 80, nil), NewHunter(Drifter, at(120, 40)))
 	h := g.Hunters[0]
 	g.P.Pos = at(30, 40)
 	run(g, 66, sing(wave.Low, 66))
@@ -71,7 +71,7 @@ func TestDrifterGoesToALoudNote(t *testing.T) {
 }
 
 func TestDrifterDoesNotHearCreeping(t *testing.T) {
-	g := dive(arena(160, 80, nil), newHunter(Drifter, at(60, 40)))
+	g := dive(arena(160, 80, nil), NewHunter(Drifter, at(60, 40)))
 	h := g.Hunters[0]
 	g.P.Pos = at(30, 40)
 	ear := 0.0
@@ -86,7 +86,7 @@ func TestDrifterDoesNotHearCreeping(t *testing.T) {
 }
 
 func TestDrifterHearsWalkingNearby(t *testing.T) {
-	g := dive(arena(160, 80, nil), newHunter(Drifter, at(45, 40)))
+	g := dive(arena(160, 80, nil), NewHunter(Drifter, at(45, 40)))
 	h := g.Hunters[0]
 	g.P.Pos = at(30, 35)
 	heard := false
@@ -109,7 +109,7 @@ func walled(x, y int) wave.Material {
 
 func TestHighNotesStayBehindWallsLowOnesDont(t *testing.T) {
 	heard := func(note, held int) bool {
-		g := dive(arena(160, 90, walled), newHunter(Drifter, at(96, 52)))
+		g := dive(arena(160, 90, walled), NewHunter(Drifter, at(96, 52)))
 		g.P.Pos = at(45, 70)
 		run(g, held, sing(note, held))
 		for range 120 {
@@ -132,7 +132,7 @@ func TestHighNotesStayBehindWallsLowOnesDont(t *testing.T) {
 }
 
 func TestSleeperWakesToLowNotNearbyHigh(t *testing.T) {
-	g := dive(arena(160, 80, nil), newHunter(Sleeper, at(70, 40)))
+	g := dive(arena(160, 80, nil), NewHunter(Sleeper, at(70, 40)))
 	h := g.Hunters[0]
 	g.P.Pos = at(52, 40)
 	run(g, 1, sing(wave.High, 1))
@@ -161,7 +161,7 @@ func TestShriekerHearsYouInTheOpenNotInMoss(t *testing.T) {
 			}
 			return wave.Air
 		}
-		g := dive(arena(160, 80, fill), newHunter(Shrieker, at(80, 40)))
+		g := dive(arena(160, 80, fill), NewHunter(Shrieker, at(80, 40)))
 		h := g.Hunters[0]
 		h.Home = at(80, 40)
 		g.P.Pos = at(32, 40)
@@ -185,7 +185,7 @@ func TestShriekerHearsYouInTheOpenNotInMoss(t *testing.T) {
 }
 
 func TestMimicSingsBackAndLuresOthers(t *testing.T) {
-	g := dive(arena(200, 80, nil), newHunter(Mimic, at(100, 40)), newHunter(Drifter, at(170, 40)))
+	g := dive(arena(200, 80, nil), NewHunter(Mimic, at(100, 40)), NewHunter(Drifter, at(170, 40)))
 	g.P.Pos = at(60, 40)
 	echoed := false
 	for t := range 150 {
@@ -210,7 +210,7 @@ func TestMimicSingsBackAndLuresOthers(t *testing.T) {
 
 func TestSkittersHearStepsNotCreeping(t *testing.T) {
 	loudest := func(creep bool) float64 {
-		g := dive(arena(160, 80, nil), newHunter(Skitter, at(62, 40)))
+		g := dive(arena(160, 80, nil), NewHunter(Skitter, at(62, 40)))
 		h := g.Hunters[0]
 		g.P.Pos = at(30, 40)
 		ear := 0.0
@@ -291,7 +291,7 @@ func TestTheWayIsShutUntilTheHeartsWake(t *testing.T) {
 }
 
 func TestCaughtThreeTimesEndsTheDive(t *testing.T) {
-	g := dive(arena(160, 60, nil), newHunter(Drifter, at(30, 30)))
+	g := dive(arena(160, 60, nil), NewHunter(Drifter, at(30, 30)))
 	g.P.Pos = at(30, 30)
 	hits := 0
 	for range 60 * 30 {
@@ -315,7 +315,7 @@ func TestCaughtThreeTimesEndsTheDive(t *testing.T) {
 }
 
 func TestAHitGivesTimeToRun(t *testing.T) {
-	g := dive(arena(160, 60, nil), newHunter(Drifter, at(30, 30)))
+	g := dive(arena(160, 60, nil), NewHunter(Drifter, at(30, 30)))
 	g.P.Pos = at(30, 30)
 	g.Step(Input{})
 	if g.P.HP != 2 {
@@ -330,7 +330,7 @@ func TestAHitGivesTimeToRun(t *testing.T) {
 }
 
 func TestStoneLandsAsADecoyAndCanBePickedUp(t *testing.T) {
-	g := dive(arena(200, 80, nil), newHunter(Drifter, at(120, 40)))
+	g := dive(arena(200, 80, nil), NewHunter(Drifter, at(120, 40)))
 	g.P.Pos = at(40, 40)
 	g.Step(Input{Throw: true, Aim: at(70, 40)})
 	if g.P.Stones != 2 || len(g.Stones) != 1 {

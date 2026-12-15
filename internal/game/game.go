@@ -231,7 +231,7 @@ func (g *Game) place(roster []Kind) {
 				pack = p
 			}
 		}
-		h := newHunter(k, p)
+		h := NewHunter(k, p)
 		h.Goal = p
 		g.Hunters = append(g.Hunters, h)
 	}
@@ -342,8 +342,8 @@ func (g *Game) move(in Input) {
 		// Footsteps grow with speed: a creep is a whisper, a walk a thud.
 		k := speed / walkSpeed
 		amp := (0.15 + 2.1*k*k) * g.Kit.Hush
-		g.F.Add(&wave.Source{X: p.Pos.X, Y: p.Pos.Y, Layer: wave.Low, Amp: amp, Radius: 1.2, Fade: 5})
-		g.noise(p.Pos, amp*0.25, wave.Low, ByPlayer)
+		g.F.Add(&wave.Source{X: p.Pos.X, Y: p.Pos.Y, Layer: wave.Steps, Amp: amp, Radius: 1.2, Fade: 5})
+		g.noise(p.Pos, amp*0.25, wave.Steps, ByPlayer)
 		g.emit(Event{Kind: Step, At: p.Pos, Gain: k})
 	}
 	// Stones lying about are picked up by walking over them.

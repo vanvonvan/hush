@@ -44,7 +44,7 @@ func fieldGlow(f *wave.Field, p cave.P) float64 {
 		return 0
 	}
 	i := y*f.W + x
-	return float64(f.Glow[0][i] + f.Glow[1][i] + f.Glow[2][i] + f.Glow[3][i])
+	return float64(f.Glow[0][i] + f.Glow[1][i] + f.Glow[2][i] + f.Glow[3][i] + f.Glow[4][i]*stepShow)
 }
 
 // drawThings draws everything in the cave but the rock: hearts, the way
@@ -118,77 +118,108 @@ func (r *Renderer) drawHunter(h *game.Hunter, g *game.Game) {
 	fx, fy := math.Cos(h.Face), math.Sin(h.Face)
 	switch h.Kind {
 	case game.Drifter:
-		// A drifting veil: a pale bell, its fringe trailing behind.
-		r.glowAt(x, y, rad*2.4, boneC, 0.35*a)
-		r.glowAt(x, y, rad*1.1, boneC, 0.8*a)
-		for k := range 7 {
-			off := (float64(k) - 3) / 3
-			px, py := -fy*off*rad*0.9, fx*off*rad*0.9
-			wob := math.Sin(t*4+float64(k)*0.9) * rad * 0.35
-			l := rad * (1.6 + 0.4*math.Cos(float64(k)))
-			r.line(x+px, y+py, x+px-fx*l+(-fy)*wob, y+py-fy*l+fx*wob, s*0.35, boneC, 0.55*a)
+		// A drifting veil: a pale bell, its long fringe waving behind.
+		d := rad * 2.4
+		r.glowAt(x, y, d*1.6, boneC, 0.22*a)
+		for k := range 9 {
+			ang := h.Face + (float64(k)-4)/4*1.4
+			r.glowAt(x+math.Cos(ang)*d*0.55, y+math.Sin(ang)*d*0.55, d*0.45, boneC, 0.32*a)
+		}
+		r.glowAt(x+fx*d*0.2, y+fy*d*0.2, d*0.5, boneC, 0.7*a)
+		for k := range 9 {
+			off := (float64(k) - 4) / 4
+			bx, by := x-fy*off*d*0.6-fx*d*0.2, y+fx*off*d*0.6-fy*d*0.2
+			r.tendril(bx, by, -fx, -fy, d*(2.2+0.5*math.Cos(float64(k)*1.7)), d*0.18, t*3+float64(k)*0.8, s*0.3, boneC, 0.5*a)
 		}
 		if h.State == game.Hunt || h.State == game.Listen {
-			r.glowAt(x+fx*rad*0.4, y+fy*rad*0.4, rad*0.7, bloodC, 0.5*math.Max(a, 0.25))
+			r.glowAt(x+fx*d*0.25, y+fy*d*0.25, d*0.45, bloodC, 0.6*math.Max(a, 0.3))
 		}
 	case game.Sleeper:
 		// A great dark mass that breathes. Awake, it shows its eyes.
+		d := rad * 1.8
 		br := 0.5 + 0.5*math.Sin(t*0.9)
-		r.glowAt(x, y, rad*2.2, boneC, (0.18+0.06*br)*a)
-		r.glowAt(x, y, rad*1.3, [3]float64{0.5, 0.45, 0.6}, 0.35*a)
-		for k := range 9 {
-			ang := float64(k)/9*2*math.Pi + math.Sin(t*0.5+float64(k))*0.2
-			rr := rad * (1.0 + 0.12*math.Sin(t*0.9+float64(k)*1.7))
-			r.glowAt(x+math.Cos(ang)*rr, y+math.Sin(ang)*rr, rad*0.5, boneC, 0.3*a)
+		r.glowAt(x, y, d*2.2, boneC, (0.10+0.05*br)*a)
+		for k := range 15 {
+			ang := float64(k)/15*2*math.Pi + math.Sin(t*0.4+float64(k))*0.15
+			rr := d * (0.75 + 0.2*math.Sin(t*0.9+float64(k)*1.7) + 0.15*math.Sin(float64(k)*2.9))
+			r.glowAt(x+math.Cos(ang)*rr, y+math.Sin(ang)*rr, d*(0.35+0.15*math.Sin(float64(k)*1.3)), boneC, 0.3*a)
+		}
+		for k := range 6 { // ridges across its back
+			ang := float64(k)/6*math.Pi + 0.3
+			r.line(x+math.Cos(ang)*d*0.3, y+math.Sin(ang)*d*0.3, x+math.Cos(ang)*d*0.95, y+math.Sin(ang)*d*0.95, s*0.5, boneC, 0.35*a)
 		}
 		awake := h.State != game.Sleep
-		ex, ey := -fy*rad*0.35, fx*rad*0.35
+		ex, ey := -fy*d*0.3, fx*d*0.3
 		if awake {
 			for _, sg := range []float64{-1, 1} {
-				r.glowAt(x+fx*rad*0.55+ex*sg, y+fy*rad*0.55+ey*sg, s*1.4, bloodC, 0.95)
+				r.glowAt(x+fx*d*0.6+ex*sg, y+fy*d*0.6+ey*sg, s*2.2, bloodC, 0.95)
 			}
 		} else {
 			// Asleep: a slow, faint breath you can just make out.
-			r.glowAt(x, y, rad*1.6, [3]float64{0.4, 0.35, 0.55}, 0.05+0.05*br)
+			r.glowAt(x, y, d*1.7, [3]float64{0.45, 0.35, 0.6}, 0.05+0.06*br)
 		}
 	case game.Shrieker:
 		// A star of spines round a hard core; red as it draws breath.
+		d := rad * 1.9
 		in := 0.0
 		if h.State == game.Inhale {
 			in = 1 - math.Max(0, h.Timer)
 		}
-		r.glowAt(x, y, rad*1.2, boneC, 0.7*a)
-		for k := range 11 {
-			ang := float64(k)/11*2*math.Pi + t*0.3
-			l := rad * (1.7 + 0.5*math.Sin(float64(k)*2.3) + in*0.8)
-			r.line(x+math.Cos(ang)*rad*0.6, y+math.Sin(ang)*rad*0.6, x+math.Cos(ang)*l, y+math.Sin(ang)*l, s*0.3, boneC, 0.6*a)
+		r.glowAt(x, y, d*1.3, boneC, 0.25*a)
+		r.glowAt(x, y, d*0.55, boneC, 0.8*a)
+		for k := range 13 {
+			ang := float64(k)/13*2*math.Pi + t*0.25
+			l := d * (1.5 + 0.6*math.Sin(float64(k)*2.3) + in*0.9)
+			r.line(x+math.Cos(ang)*d*0.4, y+math.Sin(ang)*d*0.4, x+math.Cos(ang)*l, y+math.Sin(ang)*l, s*0.35, boneC, 0.7*a)
+			r.glowAt(x+math.Cos(ang)*l, y+math.Sin(ang)*l, s*0.9, boneC, 0.5*a)
 		}
 		if in > 0 || h.State == game.Lunge {
 			k := math.Max(in, 0.8*b2f(h.State == game.Lunge))
-			r.glowAt(x, y, rad*(1.5+2*k), bloodC, 0.25+0.6*k)
+			r.glowAt(x, y, d*(1.2+2.5*k), bloodC, 0.25+0.6*k)
 		}
 	case game.Mimic:
 		// A cluster of mirrors that takes on the colour of what it copies.
+		d := rad * 2.2
 		col := boneC
 		if h.State == game.Echo {
 			col = NoteColor(h.Note())
 		}
-		for k := range 6 {
-			ang := float64(k)/6*2*math.Pi + 0.4*math.Sin(t*0.7)
-			px, py := x+math.Cos(ang)*rad*0.7, y+math.Sin(ang)*rad*0.7
-			r.line(px, py, px+math.Cos(ang+1.2)*rad*0.9, py+math.Sin(ang+1.2)*rad*0.9, s*0.45, col, 0.7*a)
+		for k := range 8 {
+			ang := float64(k)/8*2*math.Pi + 0.3*math.Sin(t*0.6+float64(k))
+			l := d * (0.6 + 0.4*math.Sin(float64(k)*2.1))
+			px, py := x+math.Cos(ang)*l*0.4, y+math.Sin(ang)*l*0.4
+			qx, qy := x+math.Cos(ang)*l*1.3, y+math.Sin(ang)*l*1.3
+			r.line(px, py, qx, qy, s*0.9, col, 0.55*a)
+			r.glowAt(qx, qy, s*1.2, col, 0.6*a)
 		}
-		r.glowAt(x, y, rad*1.6, col, 0.35*a)
+		r.glowAt(x, y, d*1.2, col, 0.3*a)
 	case game.Skitter:
-		// Small and many-legged.
-		r.glowAt(x, y, rad*1.6, boneC, 0.7*a)
-		for k := range 6 {
+		// Small, quick and many-legged.
+		d := rad * 2.4
+		r.glowAt(x, y, d*1.1, boneC, 0.75*a)
+		r.glowAt(x-fx*d*0.7, y-fy*d*0.7, d*0.8, boneC, 0.5*a)
+		for k := range 8 {
 			side := float64(k%2*2 - 1)
-			along := (float64(k/2) - 1) * 0.6
-			step := math.Sin(t*18+float64(k)) * 0.3
-			bx, by := x+fx*rad*along, y+fy*rad*along
-			r.line(bx, by, bx-fy*side*rad*1.8+fx*rad*step, by+fx*side*rad*1.8+fy*rad*step, s*0.2, boneC, 0.6*a)
+			along := (float64(k/2) - 1.5) * 0.45
+			step := math.Sin(t*20+float64(k)*1.3) * 0.35
+			bx, by := x+fx*d*along, y+fy*d*along
+			kx, ky := bx-fy*side*d*1.1+fx*d*(step+0.3), by+fx*side*d*1.1+fy*d*(step+0.3)
+			r.line(bx, by, kx, ky, s*0.25, boneC, 0.6*a)
+			r.line(kx, ky, kx-fy*side*d*0.5-fx*d*0.4, ky+fx*side*d*0.5-fy*d*0.4, s*0.2, boneC, 0.5*a)
 		}
+	}
+}
+
+// tendril draws a waving line from (x, y) along (dx, dy) for length l.
+func (r *Renderer) tendril(x, y, dx, dy, l, wave, phase, w float64, c [3]float64, a float64) {
+	const n = 7
+	px, py := x, y
+	for i := 1; i <= n; i++ {
+		f := float64(i) / n
+		off := math.Sin(phase+f*5) * wave * f
+		qx, qy := x+dx*l*f-dy*off, y+dy*l*f+dx*off
+		r.line(px, py, qx, qy, w*(1.2-f), c, a*(1-f*0.8))
+		px, py = qx, qy
 	}
 }
 

@@ -46,6 +46,9 @@ func NoteColor(n int) [3]float64 {
 	return OtherC
 }
 
+// stepShow is how much of the footsteps' sound is drawn.
+const stepShow = 0.22
+
 // ViewCells is how many cells high the view is.
 const ViewCells = 100.0
 
@@ -222,11 +225,18 @@ func (r *Renderer) upload(f *wave.Field) {
 		return uint8(128 + e*127)
 	}
 	n := f.W * f.H
-	for l := range wave.Layers {
+	// Footsteps are drawn as a faint part of the low notes' colour.
+	us, gs := f.U[wave.Steps], f.Glow[wave.Steps]
+	for l := range 4 {
 		u, g := f.U[l], f.Glow[l]
 		for i := range n {
-			r.ampPix[i*4+l] = enc(u[i], 0.5)
-			gv := min(g[i]/2, 1)
+			uv, gv := u[i], g[i]
+			if l == wave.Low {
+				uv += us[i] * stepShow
+				gv += gs[i] * stepShow
+			}
+			r.ampPix[i*4+l] = enc(uv, 0.5)
+			gv = min(gv/2, 1)
 			r.glowPix[i*4+l] = uint8(math.Sqrt(float64(gv)) * 255)
 		}
 	}
