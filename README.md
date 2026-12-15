@@ -88,7 +88,7 @@ cd Hush-*-linux-*/
 Hush needs a desktop with OpenGL. Without working sound it plays silently, but it is a game about sound:
 play it with headphones if you can.
 
-<sub>TESTED-LINE</sub>
+<sub>Tested on an Apple Silicon Mac, with the Intel version started through Rosetta, and on Debian in a virtual machine without a graphics card: the ARM version natively and the x86-64 version under emulation, each played, paused and closed with its run saved.</sub>
 
 ## Build it yourself
 
