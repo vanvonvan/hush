@@ -53,20 +53,20 @@ const ViewCells = 100.0
 type Renderer struct {
 	cave, post, bright *ebiten.Shader
 
-	m                 *cave.Map
-	amp, glow, stat   *ebiten.Image
-	ampPix, glowPix   []byte
-	statPix           []byte
-	scene, half       *ebiten.Image
-	levels            []*ebiten.Image
-	w, h              float64
-	orb               *ebiten.Image
-	Cam               cave.P // the cell at the middle of the screen
-	Time              float64
-	Fade              float64 // 0 black to 1
-	Flash             [3]float64
-	MaxPx             float64
-	camSet            bool
+	m               *cave.Map
+	amp, glow, stat *ebiten.Image
+	ampPix, glowPix []byte
+	statPix         []byte
+	scene, half     *ebiten.Image
+	levels          []*ebiten.Image
+	w, h            float64
+	orb             *ebiten.Image
+	Cam             cave.P // the cell at the middle of the screen
+	Time            float64
+	Fade            float64 // 0 black to 1
+	Flash           [3]float64
+	MaxPx           float64
+	camSet          bool
 }
 
 // New makes a renderer.

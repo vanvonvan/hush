@@ -31,7 +31,7 @@ type Input struct {
 type Player struct {
 	Pos, Vel cave.P
 	Radius   float64
-	Face     float64 // the way it last moved, radians
+	Face     float64         // the way it last moved, radians
 	Notes    [3]*wave.Source // the last of each note sung
 	Held     [3]float64      // seconds each note has been held
 	stride   float64
