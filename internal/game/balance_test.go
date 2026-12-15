@@ -20,7 +20,15 @@ func TestBalance(t *testing.T) {
 	}
 	Log = t.Logf
 	defer func() { Log = nil }()
+	only := -1
+	if v := os.Getenv("HUSH_DEPTH"); v != "" {
+		fmt.Sscan(v, &only)
+		only-- // as the game counts them, from 1
+	}
 	for depth := range Depths {
+		if only >= 0 && depth != only {
+			continue
+		}
 		won := 0
 		for seed := uint64(1); seed <= 4; seed++ {
 			g := New(cave.Generate(seed*1000+uint64(depth), CaveSpec(depth)), depth, DefaultKit())

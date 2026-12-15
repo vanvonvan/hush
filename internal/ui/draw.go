@@ -419,9 +419,11 @@ func (a *App) edgeMark(dst *ebiten.Image, at cave.P, c color.NRGBA, k float64) {
 	if x > pad && x < f.w-pad && y > pad+80*u && y < f.h-pad {
 		return
 	}
-	cx, cy := f.w/2, f.h/2
+	// Inside a frame clear of the depth at the top and the keys at the bottom.
+	top, bottom := 110*u, f.h-64*u
+	cx, cy := f.w/2, (top+bottom)/2
 	dx, dy := x-cx, y-cy
-	s := math.Min((f.w/2-pad)/math.Max(1e-6, math.Abs(dx)), (f.h/2-pad)/math.Max(1e-6, math.Abs(dy)))
+	s := math.Min((f.w/2-pad)/math.Max(1e-6, math.Abs(dx)), ((bottom-top)/2)/math.Max(1e-6, math.Abs(dy)))
 	ex, ey := cx+dx*s, cy+dy*s
 	ang := math.Atan2(dy, dx)
 	l := 18 * u
