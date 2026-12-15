@@ -113,6 +113,9 @@ func TestHighNotesStayBehindWallsLowOnesDont(t *testing.T) {
 		g.P.Pos = at(45, 70)
 		run(g, held, sing(note, held))
 		for range 120 {
+			if s := g.Hunters[0].State; s == Wander {
+				g.Hunters[0].Pos = at(96, 52) // keep it listening here
+			}
 			g.Step(Input{})
 			if s := g.Hunters[0].State; s == Hunt || s == Listen {
 				return true
